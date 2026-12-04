@@ -21,6 +21,7 @@ Coleção de scripts `.bat`/PowerShell para Windows 10/11 (testado em PT-BR). Ex
 - **Limpa (só o seguro):** temporários com mais de 1 dia, caches de navegadores/apps fechados, relatórios WER.
 - **Nunca** executa nada de `limpeza-definitiva/`.
 - Limites e intervalos ficam no topo de `Agente_Lentidao.ps1`. Log: `%ProgramData%\AgenteLentidao\agente.log`.
+- Ao instalar, o script é copiado para `%ProgramData%\AgenteLentidao` (somente leitura para usuários comuns), já que a tarefa roda com privilégios de administrador.
 - Remover: opção 2 do mesmo menu.
 
 ## Aviso

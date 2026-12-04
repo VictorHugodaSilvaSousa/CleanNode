@@ -1,5 +1,12 @@
 @echo off
 cd /d "C:\"
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo ERRO: execute como ADMINISTRADOR ^(botao direito - Executar como administrador^).
+    pause
+    exit /b 1
+)
+
 
 :: Forca a parada do servico de atualizacoes para destravar os arquivos de cache de download
 net stop wuauserv >nul 2>&1

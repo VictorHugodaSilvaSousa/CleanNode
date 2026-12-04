@@ -63,6 +63,13 @@ function Get-Estado {
 function Save-Estado($e) { try { $e | ConvertTo-Json | Set-Content $Estado -Encoding UTF8 } catch {} }
 
 # ---------------- Instalar / Remover / Status ----------------
+function Stop-Agente {
+    # encerra instancias em execucao (exceto este processo e o PowerShell que o chamou)
+    $pai = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+        Where-Object { $_.CommandLine -like '*Agente_Lentidao.ps1*' -and $_.ProcessId -notin $PID, $pai } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
 if ($Instalar -or $Remover) {
     if (-not (Test-Admin)) {
         $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" {1}' -f $PSCommandPath, $(if ($Instalar) { '-Instalar' } else { '-Remover' })
@@ -72,23 +79,28 @@ if ($Instalar -or $Remover) {
     if ($Remover) {
         Stop-ScheduledTask -TaskName $NomeTarefa -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $NomeTarefa -Confirm:$false -ErrorAction SilentlyContinue
-        # encerra instancia em execucao
-        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
-            Where-Object { $_.CommandLine -like '*Agente_Lentidao.ps1*' -and $_.ProcessId -ne $PID } |
-            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Stop-Agente
+        Remove-Item -LiteralPath (Join-Path $Dir 'Agente_Lentidao.ps1') -Force -ErrorAction SilentlyContinue
         Write-Host 'Agente removido.'
         Start-Sleep 2; exit
     }
+    Stop-Agente
     $usuario = "$env:USERDOMAIN\$env:USERNAME"
+    # A tarefa roda com privilegios maximos: o script instalado fica em pasta so-leitura
+    # para usuarios comuns (nao em OneDrive/Downloads, onde qualquer processo poderia alterar).
+    $Instalado = Join-Path $Dir 'Agente_Lentidao.ps1'
+    & icacls.exe $Dir /setowner '*S-1-5-32-544' | Out-Null
+    & icacls.exe $Dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    Copy-Item -LiteralPath $PSCommandPath -Destination $Instalado -Force
     $acao = New-ScheduledTaskAction -Execute 'powershell.exe' `
-        -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath)
+        -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $Instalado)
     $gat  = New-ScheduledTaskTrigger -AtLogOn -User $usuario
     $set  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
     $prin = New-ScheduledTaskPrincipal -UserId $usuario -LogonType Interactive -RunLevel Highest
     Register-ScheduledTask -TaskName $NomeTarefa -Action $acao -Trigger $gat -Settings $set -Principal $prin -Force | Out-Null
     Start-ScheduledTask -TaskName $NomeTarefa
-    Write-Host "Agente instalado: inicia a cada logon e ja esta rodando. Log: $Log"
+    Write-Host "Agente instalado em $Dir (inicia a cada logon e ja esta rodando). Log: $Log"
     Start-Sleep 3; exit
 }
 

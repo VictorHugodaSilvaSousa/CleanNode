@@ -38,8 +38,8 @@ if errorlevel 2 exit /b
 for %%d in ("C:\Windows.old" "C:\$WINDOWS.~BT" "C:\$WINDOWS.~WS" "C:\$WinREAgent") do (
     if exist "%%~d" (
         echo Apagando %%~d ...
-        :: "/d s" = responder Sim (Windows em portugues)
-        takeown /f "%%~d" /r /d s >nul 2>&1
+        :: /d responde ao prompt: S no Windows em portugues, Y em ingles
+        takeown /f "%%~d" /r /d s >nul 2>&1 || takeown /f "%%~d" /r /d y >nul 2>&1
         icacls "%%~d" /grant *S-1-5-32-544:F /t /c /q >nul 2>&1
         rmdir /s /q "%%~d" >nul 2>&1
     )

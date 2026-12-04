@@ -1,31 +1,23 @@
 @echo off
 :: ===========================================================
-:: OTIMIZAR O SSD (COMANDO TRIM)
-:: Versao corrigida com verificacao de admin
+:: OTIMIZAR DISCOS: TRIM em SSD / desfragmentacao em HDD
+:: (defrag /O escolhe o metodo certo para cada tipo de disco)
 :: ===========================================================
-
-:: ---- Verificacao de privilegios ----
 net session >nul 2>&1
 if %errorLevel% neq 0 (
-    echo ERRO: Este script requer privilegios de ADMINISTRADOR.
-    echo Execute clicando com o botao direito e selecione "Executar como administrador".
+    echo ERRO: execute como ADMINISTRADOR ^(botao direito - Executar como administrador^).
     pause
-    exit /b
+    exit /b 1
 )
 
 echo.
-echo ===========================================================
-echo OTIMIZANDO O SSD (COMANDO TRIM)
-echo ===========================================================
-echo Rodando defrag /O /U no disco C:...
-echo Aguarde um momento...
-echo.
+for /f "usebackq" %%d in (`powershell -NoProfile -Command "Get-Volume | Where-Object { $_.DriveType -eq 'Fixed' -and $_.DriveLetter } | ForEach-Object { $_.DriveLetter }"`) do (
+    echo === Otimizando %%d: ===
+    defrag %%d: /O /U /V
+    echo.
+)
 
-defrag C: /O /U /V
-
-echo.
 echo ===========================================================
-echo PROCESSO CONCLUIDO!
+echo  CONCLUIDO
 echo ===========================================================
-echo.
 pause

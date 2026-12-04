@@ -1,55 +1,33 @@
 @echo off
 :: ===========================================================
-:: OTIMIZAR REDE E SEGURANCA
-:: Versao corrigida com comandos validados
+:: OTIMIZAR REDE: limpa DNS, renova o IP e reinicia a pilha de rede
+:: ATENCAO: a conexao cai por alguns segundos. Winsock/IP reset
+:: so valem apos reiniciar o computador.
 :: ===========================================================
-
-:: ---- Verificacao de privilegios ----
 net session >nul 2>&1
 if %errorLevel% neq 0 (
-    echo AVISO: Este script funciona melhor com privilegios de administrador,
-    echo mas continuara executando mesmo assim.
-    echo.
+    echo ERRO: execute como ADMINISTRADOR ^(botao direito - Executar como administrador^).
+    pause
+    exit /b 1
 )
 
 echo.
-echo ===========================================================
-echo OTIMIZANDO CONEXAO E SEGURANCA DE REDE
-echo ===========================================================
-
-echo [1/3] Liberando e renovando o endereco IP...
+echo [1/4] Limpando cache de DNS...
+ipconfig /flushdns >nul 2>&1
+echo [2/4] Redefinindo catalogo Winsock e pilha IP...
+netsh winsock reset >nul 2>&1
+if %errorLevel% equ 0 ( echo   [OK] Winsock ) else ( echo   [ERRO] Winsock )
+netsh int ip reset >nul 2>&1
+if %errorLevel% equ 0 ( echo   [OK] Pilha IP ) else ( echo   [AVISO] Pilha IP: sem alteracao )
+echo [3/4] Limpando tabela ARP...
+netsh interface ip delete arpcache >nul 2>&1
+echo [4/4] Renovando endereco IP...
 ipconfig /release >nul 2>&1
 ipconfig /renew >nul 2>&1
-ipconfig /flushdns >nul 2>&1
-echo [OK] IP liberado e renovado (DNS limpo)
-
-echo [2/3] Redefinindo o catalogo Winsock (Protocolos de Rede)...
-netsh winsock reset >nul 2>&1
-if %errorLevel% equ 0 (
-    echo [OK] Winsock reset concluido
-) else (
-    echo [AVISO] Winsock reset pode nao ter efeito imediato (reinicializacao necessaria)
-)
-
-netsh int ip reset >nul 2>&1
-if %errorLevel% equ 0 (
-    echo [OK] Reset de interface IP concluido
-) else (
-    echo [AVISO] Reset de interface IP pode nao estar disponivel em todas as versoes
-)
-
-echo [3/3] Limpando cache de tabelas de roteamento...
-route -f >nul 2>&1
-:: O comando "route /f" pode nao existir em todas as versoes; usamos -f como alternativa
-if %errorLevel% equ 0 (
-    echo [OK] Cache de roteamento limpo
-) else (
-    echo [AVISO] Metodo alternativo de limpeza de rota usado
-)
+if %errorLevel% equ 0 ( echo   [OK] IP renovado ) else ( echo   [ERRO] Nao foi possivel renovar o IP )
 
 echo.
 echo ===========================================================
-echo REDE OTIMIZADA COM SUCESSO!
+echo  CONCLUIDO. Reinicie o computador para aplicar o reset de rede.
 echo ===========================================================
-echo.
 pause
